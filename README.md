@@ -5,7 +5,7 @@ Working time between two instants, as SQL functions in a
 [workclock](https://github.com/Karthik-beta/workclock) engine inside the query.
 
 **Not released yet.** There is nothing to install, and the functions may
-change. CI builds and tests it on Linux x86-64 only: see
+change. It has passed CI on Linux x86-64 only: see
 [Not verified](#not-verified).
 
 ## Example
@@ -104,16 +104,28 @@ that asks for:
 - **Build:** DuckDB's own
   [CI tools](https://github.com/duckdb/extension-ci-tools) build the extension
   with `make`. The documentation names only `cmake` as the build system, but
-  83 extensions in the repository say `build: cargo`.
+  83 extensions in the repository say `build: cargo`. The tools need no
+  submodule here: DuckDB's workflow
+  [checks them out itself](https://github.com/duckdb/extension-ci-tools/blob/e97b2bf7210a29f58546bbdce4e8ac169316377c/.github/workflows/_extension_distribution.yml).
 - **Platforms:** Linux, macOS and Windows on x86-64 and ARM, and WebAssembly,
   some of them opt-in. `excluded_platforms` leaves out the ones that do not work.
+- **Tests:** SQL files in `test/sql`, which the build runs on some platforms.
 - **Updates:** a new version is a pull request with the new commit. DuckDB
   rebuilds every extension for each of its releases, and
   [serves updates only for the latest stable one](https://duckdb.org/community_extensions/development).
 
-Still missing here for that: the `Makefile` and the `extension-ci-tools`
-submodule of the template, a test in DuckDB's SQL test format, and builds for
-the other platforms.
+[`description.yml`](description.yml) is a draft and has not been submitted. The
+[distribution workflow](.github/workflows/distribution.yml) runs DuckDB's own
+build with the same settings:
+
+| Platform | DuckDB's build |
+| --- | --- |
+| `linux_amd64` | builds; the SQL tests run in this repository's CI instead |
+| `linux_arm64`, `osx_arm64`, `windows_amd64`, `windows_arm64` | builds and runs the SQL tests |
+| `osx_amd64`, `wasm_mvp`, `wasm_eh` | builds only, so nothing shows that the file loads |
+| `wasm_threads` | excluded: another Rust extension [reports that it builds but does not load](https://github.com/duckdb/community-extensions/blob/c29fd65a805e00a27a97854ee568474f5d3a0f7b/extensions/laterite_ags4/description.yml) |
+| `windows_amd64_mingw` | excluded: its tests are skipped |
+| `linux_amd64_musl`, `linux_arm64_musl` | opt-in, not chosen |
 
 On 27 December 2026, a search of the descriptions in the community repository
 found no extension that measures working time. The nearest is
@@ -123,33 +135,28 @@ does not compute durations.
 
 ## Not verified
 
-- Speed has not been measured.
-- Only Linux x86-64 is built in CI. Other platforms have not been tried.
+- Speed has not been measured. Starting the CI workflow by hand runs
+  [`benchmark.py`](benchmark.py) and writes the times to the job summary.
+- Only Linux x86-64 has passed in CI. The table above says what the distribution
+  workflow does, not that it has passed.
 
 ## Development
 
-Building needs Rust 1.88 or later and a C compiler, which a build script in the
-dependencies uses. The tests replay the shared examples of the workclock
-repository. On Linux x86-64:
+Building needs Rust 1.88 or later, Python 3, `make` and a C compiler, which a
+build script in the dependencies uses. `tests/` replays the shared examples of
+the workclock repository, and `test/sql/` is in DuckDB's test format.
 
 ```sh
 git clone --depth 1 --branch v0.5.0 https://github.com/Karthik-beta/workclock .workclock
-git clone --depth 1 --branch v2.0-cyanoptera https://github.com/duckdb/extension-ci-tools .extension-ci-tools
-cargo build --release --locked
-mkdir -p build
-python3 .extension-ci-tools/scripts/append_extension_metadata.py \
-  --library-file target/release/libworkclock_duckdb.so \
-  --extension-name workclock \
-  --out-file build/workclock.duckdb_extension \
-  --duckdb-version v1.5.6 \
-  --duckdb-platform linux_amd64 \
-  --extension-version v0.1.0
+git clone --depth 1 --branch v2.0-cyanoptera https://github.com/duckdb/extension-ci-tools
+make configure release
+make test_release
 uv sync --locked
 uv run --no-sync pytest
 ```
 
-`--duckdb-version` is the version of the C API here, not of DuckDB. The file is
-not signed, so DuckDB loads it only with
+The result is `build/release/workclock.duckdb_extension`. It is not signed, so
+DuckDB loads it only with
 [`allow_unsigned_extensions`](https://duckdb.org/docs/stable/operations_manual/securing_duckdb/securing_extensions).
 
 Report problems in this repository, and security problems as

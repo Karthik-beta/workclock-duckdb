@@ -1,0 +1,60 @@
+# Draft of extensions/workclock/description.yml for duckdb/community-extensions.
+# Not submitted.
+extension:
+  name: workclock
+  description: Working time between two timestamps, and the timestamp after an amount of working time, for schedules with time zones and holidays
+  version: 0.1.0
+  language: Rust
+  build: cargo
+  license: MIT
+  # wasm_threads builds do not load, says the description of laterite_ags4,
+  # another Rust extension. For C++ ones:
+  # https://github.com/duckdb/extension-ci-tools/issues/391
+  # DuckDB's makefile skips the tests of windows_amd64_mingw.
+  excluded_platforms: "wasm_threads;windows_amd64_mingw"
+  opt_in_platforms: "osx_amd64;windows_arm64"
+  requires_toolchains: "rust;python3"
+  maintainers:
+    - Karthik-beta
+
+repo:
+  github: Karthik-beta/workclock-duckdb
+  # Replace with the full commit hash to submit.
+  ref: COMMIT
+
+docs:
+  hello_world: |
+    SET VARIABLE office = '{
+      "spec": 1,
+      "schedule": {
+        "type": "rules",
+        "zone": "Europe/London",
+        "workdays": [{"start": "09:00", "end": "17:00", "days": ["mon", "tue", "wed", "thu", "fri"]}]
+      }
+    }';
+
+    -- Friday 16:00 to Monday 10:00: 2 hours
+    SELECT business_time(
+        getvariable('office'),
+        TIMESTAMPTZ '2026-01-09 16:00:00+00',
+        TIMESTAMPTZ '2026-01-12 10:00:00+00'
+    );
+
+    -- 2 working hours after Friday 16:00: Monday 10:00
+    SELECT business_time_add(
+        getvariable('office'),
+        TIMESTAMPTZ '2026-01-09 16:00:00+00',
+        INTERVAL 2 HOURS
+    );
+  extended_description: |
+    - `business_time(schedule, start, end)` returns the working time as an
+      `INTERVAL`, negative when `end` is before `start`.
+    - `business_time_add(schedule, start, interval)` returns a
+      `TIMESTAMP WITH TIME ZONE`.
+
+    The schedule is a JSON document in
+    [workclock's schedule format](https://github.com/Karthik-beta/workclock/blob/v0.5.0/spec/schedule-v1.md).
+    Instants must be `TIMESTAMP WITH TIME ZONE`; a `TIMESTAMP` or `DATE` is an
+    error, because it does not name a time zone. The
+    [README](https://github.com/Karthik-beta/workclock-duckdb#readme) has the
+    details.
