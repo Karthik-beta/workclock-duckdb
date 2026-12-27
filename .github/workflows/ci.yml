@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: 2026 Karthik P
+# SPDX-License-Identifier: MIT
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, for new security notices.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The shared examples.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Karthik-beta/workclock
+          ref: 6e628aada9b07eb52e6ed04334460351326bbe07 # v0.5.0
+          path: .workclock
+          persist-credentials: false
+      # The script that turns a shared library into an extension.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duckdb/extension-ci-tools
+          ref: e97b2bf7210a29f58546bbdce4e8ac169316377c # v2.0-cyanoptera
+          path: .extension-ci-tools
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: "1.100.0"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - run: cargo fmt --check
+      - run: uvx ruff@0.17.4 check
+      - run: uvx ruff@0.17.4 format --check
+      - run: cargo build --release --locked
+      - name: Package the extension
+        run: |
+          mkdir -p build
+          python3 .extension-ci-tools/scripts/append_extension_metadata.py \
+            --library-file target/release/libworkclock_duckdb.so \
+            --extension-name workclock \
+            --out-file build/workclock.duckdb_extension \
+            --duckdb-version v1.5.6 \
+            --duckdb-platform linux_amd64 \
+            --extension-version v0.1.0
+          ls -l build | tee -a "$GITHUB_STEP_SUMMARY"
+      # uv.lock holds the newest DuckDB; Dependabot updates it.
+      - name: Test with the newest DuckDB
+        run: |
+          uv sync --locked
+          uv run --no-sync python -c 'import duckdb; print(duckdb.__version__)'
+          uv run --no-sync pytest
+      - name: Test the same file with the oldest supported DuckDB
+        run: |
+          uv pip install duckdb==1.5.6
+          uv run --no-sync python -c 'import duckdb; assert duckdb.__version__ == "1.5.6"'
+          uv run --no-sync pytest
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --locked --all-targets -- -D warnings -W clippy::pedantic
+
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny
+      - run: cargo deny check
