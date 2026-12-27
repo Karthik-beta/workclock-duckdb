@@ -8,7 +8,16 @@ repository = "https://github.com/Karthik-beta/workclock-duckdb"
 publish = false
 
 [lib]
+# DuckDB's makefile looks for a library with the name of the extension.
+name = "workclock"
 crate-type = ["cdylib"]
+
+# The same source as a static library, which DuckDB's makefile links into the
+# WebAssembly build. Cargo cannot choose the crate type by target.
+[[example]]
+name = "workclock"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }

@@ -1,0 +1,63 @@
+# name: test/sql/workclock.test
+# description: working time between two instants, and the instant after an amount of it
+# group: [workclock]
+
+statement error
+SELECT business_time('x', NULL, NULL);
+----
+business_time does not exist
+
+require workclock
+
+statement ok
+SET VARIABLE office = '{"spec": 1, "schedule": {"type": "rules", "zone": "Europe/London", "workdays": [{"start": "09:00", "end": "17:00", "days": ["mon", "tue", "wed", "thu", "fri"]}]}}';
+
+# Friday 16:00 to Monday 10:00, and back.
+query TT
+SELECT
+    business_time(getvariable('office'), a, b)::VARCHAR,
+    business_time(getvariable('office'), b, a)::VARCHAR
+FROM (VALUES (TIMESTAMPTZ '2026-01-09 16:00:00+00', TIMESTAMPTZ '2026-01-12 10:00:00+00')) t(a, b);
+----
+02:00:00	-02:00:00
+
+# Six working days stay 48 hours. They do not become two days.
+query T
+SELECT business_time(getvariable('office'), TIMESTAMPTZ '2026-01-05 00:00:00+00', TIMESTAMPTZ '2026-01-13 00:00:00+00')::VARCHAR;
+----
+48:00:00
+
+# London is an hour ahead of UTC in July.
+query I
+SELECT business_time_add(getvariable('office'), TIMESTAMPTZ '2026-07-03 15:00:00+00', INTERVAL 2 HOURS) = TIMESTAMPTZ '2026-07-06 09:00:00+00';
+----
+true
+
+# More rows than one vector holds, with a NULL in every third row.
+query III
+SELECT count(*), count(worked), bool_and(worked = to_minutes(least(i, 480)))
+FROM (
+    SELECT i, business_time(
+        getvariable('office'),
+        TIMESTAMPTZ '2026-01-05 09:00:00+00',
+        CASE WHEN i % 3 > 0 THEN TIMESTAMPTZ '2026-01-05 09:00:00+00' + to_minutes(i) END
+    ) AS worked
+    FROM range(900) r(i), range(10)
+);
+----
+9000	6000	true
+
+statement error
+SELECT business_time('{', TIMESTAMPTZ '2026-01-05 09:00:00+00', TIMESTAMPTZ '2026-01-05 10:00:00+00');
+----
+invalid schedule JSON
+
+statement error
+SELECT business_time(getvariable('office'), TIMESTAMP '2026-01-05 09:00:00', TIMESTAMP '2026-01-05 10:00:00');
+----
+TIMESTAMP WITH TIME ZONE
+
+statement error
+SELECT business_time_add(getvariable('office'), TIMESTAMPTZ '2026-01-05 09:00:00+00', INTERVAL 1 DAY);
+----
+without months or days
