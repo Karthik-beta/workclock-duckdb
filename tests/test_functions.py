@@ -11,7 +11,7 @@ import duckdb
 import pytest
 
 ROOT = Path(__file__).parents[1]
-EXTENSION = ROOT / "build" / "workclock.duckdb_extension"
+EXTENSION = ROOT / "build" / "release" / "workclock.duckdb_extension"
 FIXTURE = json.loads(
     (ROOT / ".workclock" / "tests" / "fixtures" / "design_examples.json").read_text(
         encoding="utf-8"

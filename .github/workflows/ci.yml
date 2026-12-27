@@ -36,12 +36,12 @@ jobs:
           ref: 6e628aada9b07eb52e6ed04334460351326bbe07 # v0.5.0
           path: .workclock
           persist-credentials: false
-      # The script that turns a shared library into an extension.
+      # The makefiles that DuckDB builds community extensions with.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: duckdb/extension-ci-tools
           ref: e97b2bf7210a29f58546bbdce4e8ac169316377c # v2.0-cyanoptera
-          path: .extension-ci-tools
+          path: extension-ci-tools
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
@@ -54,24 +54,25 @@ jobs:
       - run: cargo fmt --check
       - run: uvx ruff@0.17.4 check
       - run: uvx ruff@0.17.4 format --check
-      - run: cargo build --release --locked
-      - name: Package the extension
+      - run: make configure release
+      - run: ls -l build/release/workclock.duckdb_extension | tee -a "$GITHUB_STEP_SUMMARY"
+      # DuckDB's own workflow skips these on Linux x86-64. The runner exits with
+      # 0 for a file it cannot parse, so look for its success line.
+      - name: SQL tests
+        shell: bash
         run: |
-          mkdir -p build
-          python3 .extension-ci-tools/scripts/append_extension_metadata.py \
-            --library-file target/release/libworkclock_duckdb.so \
-            --extension-name workclock \
-            --out-file build/workclock.duckdb_extension \
-            --duckdb-version v1.5.6 \
-            --duckdb-platform linux_amd64 \
-            --extension-version v0.1.0
-          ls -l build | tee -a "$GITHUB_STEP_SUMMARY"
+          make test_release | tee sql-tests.log
+          grep -qx SUCCESS sql-tests.log
       # uv.lock holds the newest DuckDB; Dependabot updates it.
       - name: Test with the newest DuckDB
         run: |
           uv sync --locked
           uv run --no-sync python -c 'import duckdb; print(duckdb.__version__)'
           uv run --no-sync pytest
+      - if: github.event_name == 'workflow_dispatch'
+        name: Benchmark
+        shell: bash
+        run: uv run --no-sync python benchmark.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Test the same file with the oldest supported DuckDB
         run: |
           uv pip install duckdb==1.5.6

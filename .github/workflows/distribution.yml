@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Karthik P
+# SPDX-License-Identifier: MIT
+#
+# Runs the workflow that duckdb/community-extensions builds extensions with:
+# https://github.com/duckdb/community-extensions/blob/c29fd65a805e00a27a97854ee568474f5d3a0f7b/.github/workflows/build.yml
+name: Distribution
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@e97b2bf7210a29f58546bbdce4e8ac169316377c # v2.0-cyanoptera
+    with:
+      # The commit of the workflow above. Change both together.
+      ci_tools_version: e97b2bf7210a29f58546bbdce4e8ac169316377c
+      duckdb_version: v2.0.1
+      extension_name: workclock
+      # Keep these three equal to description.yml.
+      extra_toolchains: rust;python3
+      exclude_archs: wasm_threads;windows_amd64_mingw
+      opt_in_archs: osx_amd64;windows_arm64
+      # Build every platform, and let one fail without stopping the others.
+      reduced_ci_mode: disabled
+      save_cache: false
