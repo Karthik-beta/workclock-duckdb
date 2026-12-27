@@ -126,7 +126,7 @@ build with the same settings. Every platform it builds
 | `linux_amd64` | builds; the SQL tests run in this repository's CI instead |
 | `linux_arm64`, `osx_arm64`, `windows_amd64`, `windows_arm64` | builds and runs the SQL tests |
 | `osx_amd64`, `wasm_mvp` | builds only, so nothing shows that the file loads |
-| `wasm_eh` | builds; [`tests/browser`](tests/browser/run.mjs) then loads the file in DuckDB-Wasm in Chromium, Firefox and WebKit |
+| `wasm_eh` | builds; [`tests/browser`](tests/browser/run.mjs) [loads the file](https://github.com/Karthik-beta/workclock-duckdb/actions/runs/52115192091) in DuckDB-Wasm in Chromium, Firefox and WebKit |
 | `wasm_threads` | excluded: another Rust extension [reports that it builds but does not load](https://github.com/duckdb/community-extensions/blob/c29fd65a805e00a27a97854ee568474f5d3a0f7b/extensions/laterite_ags4/description.yml) |
 | `windows_amd64_mingw` | excluded: its tests are skipped |
 | `linux_amd64_musl`, `linux_arm64_musl` | opt-in, not chosen |
@@ -151,8 +151,6 @@ writes the times to the job summary.
 
 ## Not verified
 
-- The browser test has not run in CI yet, so CI has not shown that the
-  WebAssembly build loads.
 - The macOS x86-64 and `wasm_mvp` files are built but never loaded.
 
 ## Development
