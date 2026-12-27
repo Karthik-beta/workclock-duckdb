@@ -7,6 +7,9 @@ name: Distribution
 
 on:
   pull_request:
+    # Do not make a job here a required check: a pull request that changes only
+    # these files would wait for it for ever.
+    paths-ignore: ["**.md", LICENSE]
   workflow_dispatch:
 
 permissions:
@@ -31,3 +34,35 @@ jobs:
       # Build every platform, and let one fail without stopping the others.
       reduced_ci_mode: disabled
       save_cache: false
+
+  # DuckDB's workflow builds the WebAssembly files but never loads them.
+  browser:
+    needs: build
+    # Also when another platform failed. Without a wasm_eh file the download fails.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The shared examples.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Karthik-beta/workclock
+          ref: 6e628aada9b07eb52e6ed04334460351326bbe07 # v0.5.0
+          path: .workclock
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: workclock-v2.0.1-extension-wasm_eh
+          path: build/wasm_eh
+      - run: npm ci --ignore-scripts
+        working-directory: tests/browser
+      - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
+        working-directory: tests/browser
+      - run: node tests/browser/run.mjs build/wasm_eh/workclock.duckdb_extension.wasm ${{ matrix.browser }}
