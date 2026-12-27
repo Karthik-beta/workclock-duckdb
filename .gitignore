@@ -1,0 +1,6 @@
+/.extension-ci-tools/
+/.venv/
+/.workclock/
+/build/
+/target/
+__pycache__/
