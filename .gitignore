@@ -4,5 +4,6 @@
 /configure/
 /extension-ci-tools/
 /target/
+/tests/browser/node_modules/
 __pycache__/
 /sql-tests.log

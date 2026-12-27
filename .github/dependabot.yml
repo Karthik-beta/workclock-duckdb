@@ -27,6 +27,13 @@ updates:
       # Its version sets the oldest DuckDB the extension loads in.
       - dependency-name: libduckdb-sys
 
+  - package-ecosystem: npm
+    directory: /tests/browser
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: uv
     directory: /
     schedule:

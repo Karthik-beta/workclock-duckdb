@@ -1,0 +1,8 @@
+{
+  "name": "workclock-duckdb-browser-test",
+  "private": true,
+  "devDependencies": {
+    "@duckdb/duckdb-wasm": "1.33.1-dev136.0",
+    "playwright": "1.66.1"
+  }
+}
