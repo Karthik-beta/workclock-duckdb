@@ -5,7 +5,9 @@ Working time between two instants, as SQL functions in a
 [workclock](https://github.com/Karthik-beta/workclock) engine inside the query.
 
 **Not released yet.** There is nothing to install, and the functions may
-change. It has passed CI on Linux x86-64 only: see
+change. CI has built it for
+[eight platforms](https://github.com/Karthik-beta/workclock-duckdb/actions/runs/52111541401)
+and run its tests on five of them: see the [table](#community-extensions) and
 [Not verified](#not-verified).
 
 ## Example
@@ -116,13 +118,15 @@ that asks for:
 
 [`description.yml`](description.yml) is a draft and has not been submitted. The
 [distribution workflow](.github/workflows/distribution.yml) runs DuckDB's own
-build with the same settings:
+build with the same settings. Every platform it builds
+[passed on 27 December 2026](https://github.com/Karthik-beta/workclock-duckdb/actions/runs/52111541401):
 
 | Platform | DuckDB's build |
 | --- | --- |
 | `linux_amd64` | builds; the SQL tests run in this repository's CI instead |
 | `linux_arm64`, `osx_arm64`, `windows_amd64`, `windows_arm64` | builds and runs the SQL tests |
-| `osx_amd64`, `wasm_mvp`, `wasm_eh` | builds only, so nothing shows that the file loads |
+| `osx_amd64`, `wasm_mvp` | builds only, so nothing shows that the file loads |
+| `wasm_eh` | builds; [`tests/browser`](tests/browser/run.mjs) then loads the file in DuckDB-Wasm in Chromium, Firefox and WebKit |
 | `wasm_threads` | excluded: another Rust extension [reports that it builds but does not load](https://github.com/duckdb/community-extensions/blob/c29fd65a805e00a27a97854ee568474f5d3a0f7b/extensions/laterite_ags4/description.yml) |
 | `windows_amd64_mingw` | excluded: its tests are skipped |
 | `linux_amd64_musl`, `linux_arm64_musl` | opt-in, not chosen |
@@ -133,12 +137,23 @@ found no extension that measures working time. The nearest is
 which filters timestamps by patterns that can include workdays and hours. It
 does not compute durations.
 
+## Speed
+
+`business_time` over one million rows with one constant schedule took a median
+of 1.91 seconds, about 523,000 rows per second. That is
+[one CI run](https://github.com/Karthik-beta/workclock-duckdb/actions/runs/52111545769) on
+27 December 2026, on GitHub's `ubuntu-26.04` x86-64 runner with DuckDB 2.0.1,
+one thread and seven repeats. The time includes the scan and the aggregate
+around the call. Shared runners vary, so expect other numbers elsewhere.
+
+Starting the CI workflow by hand runs [`benchmark.py`](benchmark.py) again and
+writes the times to the job summary.
+
 ## Not verified
 
-- Speed has not been measured. Starting the CI workflow by hand runs
-  [`benchmark.py`](benchmark.py) and writes the times to the job summary.
-- Only Linux x86-64 has passed in CI. The table above says what the distribution
-  workflow does, not that it has passed.
+- The browser test has not run in CI yet, so CI has not shown that the
+  WebAssembly build loads.
+- The macOS x86-64 and `wasm_mvp` files are built but never loaded.
 
 ## Development
 
