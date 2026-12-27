@@ -5,7 +5,7 @@ Working time between two instants, as SQL functions in a
 [workclock](https://github.com/Karthik-beta/workclock) engine inside the query.
 
 **Not released yet.** There is nothing to install, and the functions may
-change. The code has not been compiled or loaded in DuckDB yet: see
+change. CI builds and tests it on Linux x86-64 only: see
 [Not verified](#not-verified).
 
 ## Example
@@ -123,11 +123,6 @@ does not compute durations.
 
 ## Not verified
 
-- The Rust code has not been compiled. The calls were checked against the source
-  of `libduckdb-sys` 1.10506.1, DuckDB 1.5.6 and 2.0.1, jiff 1.1.1 and
-  workclock 0.5.0.
-- The extension has not been loaded in any DuckDB release, and its tests have
-  not run against it.
 - Speed has not been measured.
 - Only Linux x86-64 is built in CI. Other platforms have not been tried.
 
