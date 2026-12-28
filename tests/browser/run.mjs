@@ -115,6 +115,11 @@ function node(name) {
 }
 const schedule = (name) => text(JSON.stringify({ spec: 1, schedule: node(name) }));
 
+/** An amount of a fixture case as an INTERVAL, which is exact to the microsecond. */
+function interval({ seconds, nanoseconds = 0 }, sign = 1n) {
+  return `to_microseconds(${sign * (BigInt(seconds) * 1_000_000n + BigInt(nanoseconds / 1000))})`;
+}
+
 /** One SQL query with one value, and the value or the error it must give. */
 function checks() {
   const [a, b] = ["2026-01-05T09:00:00Z", "2026-01-05T10:00:00Z"].map(instant);
@@ -142,10 +147,10 @@ function checks() {
     const { id, op, expect } = item;
     if (op === "between") {
       const call = `business_time(${schedule(item.schedule)}, ${instant(item.a)}, ${instant(item.b)})`;
-      list.push({ id, sql: `SELECT ${call}::VARCHAR`, same: `to_seconds(${expect.seconds})` });
+      list.push({ id, sql: `SELECT ${call}::VARCHAR`, same: interval(expect) });
     } else if (op === "add" || op === "sub") {
-      const seconds = op === "add" ? item.seconds : -item.seconds;
-      const call = `business_time_add(${schedule(item.schedule)}, ${instant(item.t)}, to_seconds(${seconds}))`;
+      const amount = interval(item, op === "add" ? 1n : -1n);
+      const call = `business_time_add(${schedule(item.schedule)}, ${instant(item.t)}, ${amount})`;
       const wanted =
         "error" in expect
           ? { error: FIXTURE_ERRORS[expect.error] }
