@@ -37,8 +37,16 @@ def document(name: str) -> str:
     return json.dumps({"spec": 1, "schedule": node(name)})
 
 
-def signed_seconds(case: dict[str, Any]) -> int:
-    return case["seconds"] if case["op"] == "add" else -case["seconds"]
+def amount(parts: dict[str, Any]) -> timedelta:
+    # Every example is exact to the microsecond, which is what an INTERVAL holds.
+    micros, finer = divmod(parts.get("nanoseconds", 0), 1000)
+    assert finer == 0
+    return timedelta(seconds=parts["seconds"], microseconds=micros)
+
+
+def signed_micros(case: dict[str, Any]) -> int:
+    micros = amount(case) // timedelta(microseconds=1)
+    return micros if case["op"] == "add" else -micros
 
 
 OFFICE = document("mf_9_17")
@@ -71,15 +79,15 @@ def test_business_time_matches_design_example(
         case["a"],
         case["b"],
     )
-    assert result == timedelta(seconds=case["expect"]["seconds"])
+    assert result == amount(case["expect"])
 
 
 @pytest.mark.parametrize("case", ADD, ids=[case["id"] for case in ADD])
 def test_business_time_add_matches_design_example(
     connection: duckdb.DuckDBPyConnection, case: dict[str, Any]
 ) -> None:
-    call = "business_time_add(?, ?::TIMESTAMPTZ, to_seconds(?))"
-    arguments = (document(case["schedule"]), case["t"], signed_seconds(case))
+    call = "business_time_add(?, ?::TIMESTAMPTZ, to_microseconds(?))"
+    arguments = (document(case["schedule"]), case["t"], signed_micros(case))
     expect = case["expect"]
     if "error" in expect:
         with pytest.raises(duckdb.Error, match=MESSAGES[expect["error"]]):
@@ -102,7 +110,7 @@ def test_columns_with_changing_schedules_and_nulls(
         text, a, b = document(case["schedule"]), case["a"], case["b"]
         rows += [(text, a, b), (None, a, b), (text, None, b), (text, a, None)]
         rows.append((text, a, b))
-        worked = timedelta(seconds=case["expect"]["seconds"])
+        worked = amount(case["expect"])
         expected += [worked, None, None, None, worked]
     connection.executemany(
         "INSERT INTO cases VALUES (?, ?, ?, ?)",
