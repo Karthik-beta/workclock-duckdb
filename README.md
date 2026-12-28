@@ -43,7 +43,7 @@ SELECT business_time_add(
 | `business_time_add(schedule, start, interval)` | `TIMESTAMP WITH TIME ZONE` |
 
 - `schedule` is a document in workclock's
-  [schedule format v1](https://github.com/Karthik-beta/workclock/blob/v0.5.0/spec/schedule-v1.md),
+  [schedule format v1](https://github.com/Karthik-beta/workclock/blob/v0.6.0/spec/schedule-v1.md),
   a rule schedule or a combined one.
 - `start` and `end` must be `TIMESTAMP WITH TIME ZONE`. DuckDB would cast a
   `TIMESTAMP` or `DATE` in the session's time zone without notice, so those are
@@ -160,7 +160,7 @@ build script in the dependencies uses. `tests/` replays the shared examples of
 the workclock repository, and `test/sql/` is in DuckDB's test format.
 
 ```sh
-git clone --depth 1 --branch v0.5.0 https://github.com/Karthik-beta/workclock .workclock
+git clone --depth 1 --branch v0.6.0 https://github.com/Karthik-beta/workclock .workclock
 git clone --depth 1 --branch v2.0-cyanoptera https://github.com/duckdb/extension-ci-tools
 make configure release
 make test_release
