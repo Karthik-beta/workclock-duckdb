@@ -53,7 +53,7 @@ docs:
       `TIMESTAMP WITH TIME ZONE`.
 
     The schedule is a JSON document in
-    [workclock's schedule format](https://github.com/Karthik-beta/workclock/blob/v0.5.0/spec/schedule-v1.md).
+    [workclock's schedule format](https://github.com/Karthik-beta/workclock/blob/v0.6.0/spec/schedule-v1.md).
     Instants must be `TIMESTAMP WITH TIME ZONE`; a `TIMESTAMP` or `DATE` is an
     error, because it does not name a time zone. The
     [README](https://github.com/Karthik-beta/workclock-duckdb#readme) has the
